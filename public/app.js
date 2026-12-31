@@ -4,7 +4,9 @@ import {icon} from './icons.js'
 const $ = selector=>document.querySelector(selector)
 const main=$('#main'),modal=$('#modal')
 const offline=window.HN_OFFLINE
-const asset=path=>offline?.assets[path]||path
+// The Pages entry lists the released chapters. Node and offline builds use their own data.
+const pages=document.documentElement.dataset.pages
+const asset=path=>offline?.assets[path]||(pages?'public/'+path:path)
 const image=name=>asset('art/'+name+'.webp')
 const get=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('hn.'+key))??fallback}catch{return fallback}}
 function save(key,value){try{localStorage.setItem('hn.'+key,JSON.stringify(value))}catch{}}
@@ -21,6 +23,17 @@ function load(rows) {
 }
 const book=id=>state.books.find(b=>b.id===Number(id))
 const last=()=>state.books.at(-1)
+async function pagesBook(){
+  const ids=pages.trim().split(/\s+/)
+  const book=await Promise.all(ids.map(async (file,i)=>{
+    if(file!==count(i+1))throw Error('Thứ tự chương không hợp lệ.')
+    const response=await fetch('chapters/'+file+'.md')
+    if(!response.ok)throw Error('Không tải được chương '+file)
+    return {id:i+1,source:await response.text()}
+  }))
+  return {book}
+}
+
 async function api(path,data){
   const result=await fetch('/api/'+path,data?{method:'POST',headers:{'Content-Type':'application/json','X-HN':'1'},body:JSON.stringify(data)}:{cache:'no-store'})
   const obj=await result.json()
@@ -184,6 +197,12 @@ function updateReading(){
 
 async function admin(){
   if(offline)return
+  if(pages){
+    const base='https://github.com/hub2206/Hominis-Nexus---NEO/edit/main/chapters/'
+    dialog('Bàn biên tập','<p>Chọn chương để sửa trên GitHub. Cần tài khoản có quyền ghi vào kho sách để xuất bản.</p>'+
+      state.books.map(b=>`<a class="section-link" href="${base}${count(b.id)}.md" target="_blank" rel="noopener noreferrer">${label(b.id)} · ${esc(b.title)} ↗</a>`).join(''))
+    return
+  }
   const info=await api('book')
   if(info.ownerURL){location.assign(info.ownerURL);return}
   if(!info.enabled){dialog('Bàn biên tập','<p>Máy chủ hiện ở chế độ chỉ đọc.</p>');return}
@@ -337,7 +356,7 @@ window.addEventListener('keydown',e=>{
 settings()
 async function init(){
   try{
-    const info=offline||await api('book')
+    const info=offline||await (pages?pagesBook():api('book'))
     if(offline)$('#admin').remove()
     load(info.book)
     history.scrollRestoration='manual'

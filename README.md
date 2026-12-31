@@ -2,6 +2,12 @@
 
 Web đọc tiểu thuyết tiếng Việt, có tranh và chú thích. Dùng Node.js 24 với SQLite tích hợp. Không cần cài gói npm.
 
+## GitHub Pages
+
+[Đọc Hominis Nexus](https://hub2206.github.io/Hominis-Nexus---NEO/) trên GitHub Pages. Nguồn triển khai là thư mục gốc của nhánh `main`. Giữ tệp `.nojekyll` để trình đọc nhận nguyên văn Markdown. Chỉ đưa chương đã duyệt vào kho công khai. Khi phát hành chương kế tiếp, thêm tệp `chapters/03.md` và thêm `03` vào danh sách `data-pages` trong `index.html` ở thư mục gốc.
+
+Trên Pages, nút **H** mở trình sửa của GitHub cho chương được chọn. Lưu thay đổi vào `main` để Pages tự triển khai. GitHub quản lý quyền ghi. Chế độ dùng mã riêng và lịch sử SQLite cần máy chủ Node.js. Các chỉnh sửa trong SQLite chỉ xuất hiện trên Pages sau khi đồng bộ tệp chương vào Git.
+
 ## Mở trong GitHub Codespaces
 
 Trong terminal của Codespace đang ở nhánh main, chạy
