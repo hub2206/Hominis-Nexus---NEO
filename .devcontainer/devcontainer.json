@@ -1,0 +1,9 @@
+{
+  "name": "Hominis Nexus",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24-bookworm",
+  "forwardPorts": [3000, 3001],
+  "portsAttributes": {
+    "3000": {"label": "Hominis Nexus · Đọc sách", "onAutoForward": "notify"},
+    "3001": {"label": "H · Tác giả · Luôn giữ Private", "onAutoForward": "silent"}
+  }
+}
