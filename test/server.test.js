@@ -31,10 +31,15 @@ async function open(t,dir,extra={}){
 test('serves only released chapters with their illustrations and references',async t=>{
   const {url,read}=await open(t,data(t))
   const {book}=await read()
-  const page=readFileSync(new URL('../index.html',import.meta.url),'utf8')
-  const released=page.match(/data-pages="([^"]+)"/)[1].trim().split(/\s+/)
-  assert.deepEqual(released,['01','02','03'])
-  assert.deepEqual(book.map(b=>b.id),released.map(Number))
+  const pages=readFileSync('index.html','utf8').match(/data-pages="([^"]+)"/)[1].split(/\s+/).map(Number)
+  assert.deepEqual(book.map(b=>b.id),pages)
+  const third=parseChapter(book.find(b=>b.id===3).source)
+  assert.equal(third.title,'MERS-CoV – Tái khởi động')
+  assert.deepEqual(third.pics.map(p=>p.name),['gia-he','loi-don'])
+  assert.ok(third.blocks.some(p=>p.text==='Con người thật sự quá tuyệt vời trong kế hoạch của tôi.'))
+  const fourth=parseChapter(book.find(b=>b.id===4).source)
+  assert.equal(fourth.title,'Sàng lọc')
+  assert.equal(fourth.blocks.at(-1).text,'Trong những tháng nóng nhất của năm 2027.')
   assert.equal(JSON.stringify(book).includes(code),false)
   let images=0
   for(const b of book){
@@ -67,16 +72,19 @@ test('enforces login and validates writes, versions, restart and logout',async t
   assert.equal(history.at(-1).revision,0)
   const original=await (await post('history',{id:1,revision:0},cookie)).json()
   assert.match(original.source,/Tôi không phải bạn/)
-  const nextId=(await read()).book.at(-1).id+1
-  assert.equal((await post('publish',{...update,id:nextId,revision:-1},cookie)).status,200)
+  const originalIds=(await read()).book.map(b=>b.id)
+  const available=originalIds.findIndex((id,i)=>id!==i+1)
+  const newId=available<0?originalIds.length+1:available+1
+  for(const id of [0,1.5,'3',originalIds.at(-1)+2]){
+    assert.equal((await post('publish',{...update,id,revision:-1},cookie)).status,400)
+  }
+  assert.equal((await post('publish',{...update,id:newId,revision:-1},cookie)).status,200)
   assert.equal((await post('logout',{},cookie)).status,200)
   assert.equal((await post('publish',update,cookie)).status,401)
   await stop()
   const again=await open(t,dir)
   const restored=(await again.read()).book
-  assert.equal(restored.at(-1).id,nextId)
-  assert.equal(restored.at(-1).source,update.source)
-  assert.equal(restored.length,nextId)
+  assert.deepEqual(restored.map(b=>b.id),[...originalIds,newId].sort((a,b)=>a-b))
   assert.equal(restored[0].source,update.source)
 })
 test('production requires owner key and limits login attempts',async t=>{
