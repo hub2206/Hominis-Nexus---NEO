@@ -113,7 +113,7 @@ async function api(req,res,path,readOnly) {
     const file=join(root,'chapters',String(data.id).padStart(2,'0')+'.md')
     if(data.revision===0) return send({source:readFileSync(file,'utf8').trim()})
     if(data.revision) return send(db.prepare('SELECT source FROM versions WHERE id=? AND revision=?').get(data.id,data.revision)||{})
-    if(readdirSync(join(root,'chapters')).includes(file.split('/').pop())) rows.push({revision:0})
+    if(existsSync(file)) rows.push({revision:0})
     return send(rows)
   }
   if(path==='/api/publish') {
