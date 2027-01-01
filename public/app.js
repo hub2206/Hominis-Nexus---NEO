@@ -26,10 +26,11 @@ const last=()=>state.books.at(-1)
 async function pagesBook(){
   const ids=pages.trim().split(/\s+/)
   const book=await Promise.all(ids.map(async (file,i)=>{
-    if(file!==count(i+1))throw Error('Thứ tự chương không hợp lệ.')
+    const id=Number(file)
+    if(!Number.isSafeInteger(id)||id<=Number(ids[i-1]??0)||file!==count(id))throw Error('Thứ tự chương không hợp lệ.')
     const response=await fetch('chapters/'+file+'.md')
     if(!response.ok)throw Error('Không tải được chương '+file)
-    return {id:i+1,source:await response.text()}
+    return {id,source:await response.text()}
   }))
   return {book}
 }
@@ -126,10 +127,12 @@ function article(b){
    </article>`
 }
 function read(b){
+  const index=state.books.indexOf(b)
+  const previous=state.books[index-1],next=state.books[index+1]
   return `<div class="reading">${article(b)}
-    <div class="reader-nav"><a href="${b.id===1?'#trang-chu':href(b.id-1)}">${icon('left')}${b.id===1?'Trang chủ':label(b.id-1)}</a>
+    <div class="reader-nav"><a href="${previous?href(previous.id):'#trang-chu'}">${icon('left')}${previous?label(previous.id):'Trang chủ'}</a>
     <button data-action="index" title="Mục lục">${icon('list')} Mục lục</button>
-    <a href="${book(b.id+1)?href(b.id+1):'#minh-hoa'}">${book(b.id+1)?label(b.id+1):'Minh họa'}${icon('arrow')}</a></div>
+    <a href="${next?href(next.id):'#minh-hoa'}">${next?label(next.id):'Minh họa'}${icon('arrow')}</a></div>
     <div class="float-tools">${btn('list','Trong chương','index')}${btn('up','Đầu chương','top')}</div></div>`
 }
 function gallery(){
@@ -229,7 +232,10 @@ function editor(id=state.current?.id||1){
   draft=b
   dialog('Bàn biên tập',`
     <div class="edit-tools"><select aria-label="Chọn chương" id="chapter">
-    ${state.books.map(c=>`<option value="${c.id}">${label(c.id)} · ${esc(c.title)}</option>`).join('')}
+    ${Array.from({length:last().id},(_,i)=>{
+      const c=book(i+1)
+      return `<option value="${i+1}">${c?label(c.id)+' · '+esc(c.title):'+ Thêm '+label(i+1)}</option>`
+    }).join('')}
     <option value="${last().id+1}">+ Thêm chương</option></select>
     <button id="preview">Xem trước</button><button id="publish" class="primary">Xuất bản</button></div>
     <details><summary>Hướng dẫn trình bày</summary><p>Dòng đầu: # Tên chương. Mỗi đoạn một dòng. Dùng ## cho mục, ### cho mục nhỏ, &gt; cho trích dẫn, *chữ nghiêng*. Chèn [^1] rồi ghi [^1]: nội dung ở cuối. Tranh dùng cú pháp ![Chú thích](art/eye.webp) với ảnh có sẵn trong sách.</p></details>

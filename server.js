@@ -117,7 +117,7 @@ async function api(req,res,path,readOnly) {
     return send(rows)
   }
   if(path==='/api/publish') {
-    if(!current && data.id!==book().at(-1).id+1) fail(400,'Số chương không hợp lệ.')
+    if(!Number.isSafeInteger(data.id)||data.id<1||data.id>book().at(-1).id+1) fail(400,'Số chương không hợp lệ.')
     if(data.revision!==(current?.revision??-1)) fail(409,'Chương đã thay đổi. Hãy sao chép bản sửa và tải lại trang.')
     if(typeof data.source!=='string') fail(400,'Thiếu nội dung.')
     const source=data.source.trim()
