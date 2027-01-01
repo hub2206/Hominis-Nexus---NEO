@@ -40,6 +40,9 @@ test('serves only released chapters with their illustrations and references',asy
   const fourth=parseChapter(book.find(b=>b.id===4).source)
   assert.equal(fourth.title,'Sàng lọc')
   assert.equal(fourth.blocks.at(-1).text,'Trong những tháng nóng nhất của năm 2027.')
+  const fifth=parseChapter(book.find(b=>b.id===5).source)
+  assert.equal(fifth.blocks[1].text,'Từ 300 đến 600 lít nước.')
+  assert.equal(fifth.blocks.at(-1).text,'Đủ khỏe để sống sót qua chính cái giai đoạn mà những người đã chết chẳng bao giờ có dịp hoàn thành.')
   assert.equal(JSON.stringify(book).includes(code),false)
   let images=0
   for(const b of book){
