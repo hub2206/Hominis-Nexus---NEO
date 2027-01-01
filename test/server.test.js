@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {spawn} from 'node:child_process'
@@ -9,7 +9,6 @@ import {parseChapter} from '../public/book.js'
 import {randomUUID} from 'node:crypto'
 
 const code = randomUUID()
-const published=readFileSync('index.html','utf8').match(/data-pages="([^"]+)"/)[1].trim().split(/\s+/).map(Number)
 const headers = {'Content-Type':'application/json','X-HN':'1'}
 function data(t){
   const dir=mkdtempSync(join(tmpdir(),'hominis-test-'))
@@ -32,7 +31,11 @@ async function open(t,dir,extra={}){
 test('serves only released chapters with their illustrations and references',async t=>{
   const {url,read}=await open(t,data(t))
   const {book}=await read()
-  assert.deepEqual(book.map(b=>b.id),published)
+  const pages=readFileSync('index.html','utf8').match(/data-pages="([^"]+)"/)[1].split(/\s+/).map(Number)
+  assert.deepEqual(book.map(b=>b.id),pages)
+  const fourth=parseChapter(book.find(b=>b.id===4).source)
+  assert.equal(fourth.title,'Sàng lọc')
+  assert.equal(fourth.blocks.at(-1).text,'Trong những tháng nóng nhất của năm 2027.')
   const fifth=parseChapter(book.find(b=>b.id===5).source)
   assert.equal(fifth.blocks[1].text,'Từ 300 đến 600 lít nước.')
   assert.equal(fifth.blocks.at(-1).text,'Đủ khỏe để sống sót qua chính cái giai đoạn mà những người đã chết chẳng bao giờ có dịp hoàn thành.')
@@ -68,16 +71,19 @@ test('enforces login and validates writes, versions, restart and logout',async t
   assert.equal(history.at(-1).revision,0)
   const original=await (await post('history',{id:1,revision:0},cookie)).json()
   assert.match(original.source,/Tôi không phải bạn/)
-  let newId=1
-  while(published.includes(newId)) newId++
-  assert.equal((await post('publish',{...update,id:published.at(-1)+2,revision:-1},cookie)).status,400)
+  const originalIds=(await read()).book.map(b=>b.id)
+  const available=originalIds.findIndex((id,i)=>id!==i+1)
+  const newId=available<0?originalIds.length+1:available+1
+  for(const id of [0,1.5,'3',originalIds.at(-1)+2]){
+    assert.equal((await post('publish',{...update,id,revision:-1},cookie)).status,400)
+  }
   assert.equal((await post('publish',{...update,id:newId,revision:-1},cookie)).status,200)
   assert.equal((await post('logout',{},cookie)).status,200)
   assert.equal((await post('publish',update,cookie)).status,401)
   await stop()
   const again=await open(t,dir)
   const restored=(await again.read()).book
-  assert.deepEqual(restored.map(b=>b.id),[...published,newId].sort((a,b)=>a-b))
+  assert.deepEqual(restored.map(b=>b.id),[...originalIds,newId].sort((a,b)=>a-b))
   assert.equal(restored[0].source,update.source)
 })
 test('production requires owner key and limits login attempts',async t=>{

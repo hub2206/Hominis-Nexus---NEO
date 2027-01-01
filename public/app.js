@@ -22,11 +22,12 @@ function load(rows) {
   state.gallery=state.books.flatMap(b=>b.pics.map(p=>({...p,id:b.id})))
 }
 const book=id=>state.books.find(b=>b.id===Number(id))
+const last=()=>state.books.at(-1)
 async function pagesBook(){
   const ids=pages.trim().split(/\s+/)
   const book=await Promise.all(ids.map(async (file,i)=>{
     const id=Number(file)
-    if(!Number.isSafeInteger(id)||id<=0||file!==count(id)||(i>0&&id<=Number(ids[i-1])))throw Error('Thứ tự chương không hợp lệ.')
+    if(!Number.isSafeInteger(id)||id<=Number(ids[i-1]??0)||file!==count(id))throw Error('Thứ tự chương không hợp lệ.')
     const response=await fetch('chapters/'+file+'.md')
     if(!response.ok)throw Error('Không tải được chương '+file)
     return {id,source:await response.text()}
@@ -126,10 +127,10 @@ function article(b){
    </article>`
 }
 function read(b){
-  const i=state.books.indexOf(b)
-  const prev=state.books[i-1], next=state.books[i+1]
+  const index=state.books.indexOf(b)
+  const previous=state.books[index-1],next=state.books[index+1]
   return `<div class="reading">${article(b)}
-    <div class="reader-nav"><a href="${prev?href(prev.id):'#trang-chu'}">${icon('left')}${prev?label(prev.id):'Trang chủ'}</a>
+    <div class="reader-nav"><a href="${previous?href(previous.id):'#trang-chu'}">${icon('left')}${previous?label(previous.id):'Trang chủ'}</a>
     <button data-action="index" title="Mục lục">${icon('list')} Mục lục</button>
     <a href="${next?href(next.id):'#minh-hoa'}">${next?label(next.id):'Minh họa'}${icon('arrow')}</a></div>
     <div class="float-tools">${btn('list','Trong chương','index')}${btn('up','Đầu chương','top')}</div></div>`
@@ -228,13 +229,14 @@ function dirty(){return modal.open && modal.className==='editor' && $('#source')
 function canLeave(){return !dirty()||confirm('Bỏ những thay đổi chưa xuất bản?')}
 function editor(id=state.current?.id||1){
   const b=book(id)||{source:'# \n\n',id,revision:-1}
-  const nextId=state.books.findIndex((c,i)=>c.id!==i+1)
-  const addId=(nextId<0?state.books.length:nextId)+1
   draft=b
   dialog('Bàn biên tập',`
     <div class="edit-tools"><select aria-label="Chọn chương" id="chapter">
-    ${state.books.map(c=>`<option value="${c.id}">${label(c.id)} · ${esc(c.title)}</option>`).join('')}
-    <option value="${addId}">+ Thêm chương ${roman(addId)}</option></select>
+    ${Array.from({length:last().id},(_,i)=>{
+      const c=book(i+1)
+      return `<option value="${i+1}">${c?label(c.id)+' · '+esc(c.title):'+ Thêm '+label(i+1)}</option>`
+    }).join('')}
+    <option value="${last().id+1}">+ Thêm chương</option></select>
     <button id="preview">Xem trước</button><button id="publish" class="primary">Xuất bản</button></div>
     <details><summary>Hướng dẫn trình bày</summary><p>Dòng đầu: # Tên chương. Mỗi đoạn một dòng. Dùng ## cho mục, ### cho mục nhỏ, &gt; cho trích dẫn, *chữ nghiêng*. Chèn [^1] rồi ghi [^1]: nội dung ở cuối. Tranh dùng cú pháp ![Chú thích](art/eye.webp) với ảnh có sẵn trong sách.</p></details>
     <textarea id="source" aria-label="Bản thảo" spellcheck="false"></textarea><div id="review" hidden></div>
