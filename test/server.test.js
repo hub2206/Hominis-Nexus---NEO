@@ -12,16 +12,21 @@ const code = randomUUID()
 const headers = {'Content-Type':'application/json','X-HN':'1'}
 function data(t){
   const dir=mkdtempSync(join(tmpdir(),'hominis-test-'))
-  t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  return dir
+  const stops=[]
+  t.after(async()=>{
+    // Windows keeps the SQLite file locked until the server exits.
+    for (const stop of stops) await stop()
+    rmSync(dir,{recursive:true,force:true,maxRetries:3})
+  })
+  return {dir,stops}
 }
-async function open(t,dir,extra={}){
+async function open(t,{dir,stops},extra={}){
   const server=spawn(process.execPath,['server.js'],{
     env:{HOST:'127.0.0.1',PORT:'0',EDITOR_CODE:code,DATA_DIR:dir,...extra},
     stdio:['ignore','pipe','inherit']
   })
   const stop=async()=>{if(!server.killed){server.kill();await once(server,'exit')}}
-  t.after(stop)
+  stops.push(stop)
   const [log]=await once(server.stdout,'data')
   const url='http://127.0.0.1:'+log.toString().trim().split(' ').at(-1)
   const post=(path,body={},cookie='')=>fetch(url+'/api/'+path,{method:'POST',headers:{...headers,cookie},body:JSON.stringify(body)})
@@ -43,6 +48,10 @@ test('serves only released chapters with their illustrations and references',asy
   const fifth=parseChapter(book.find(b=>b.id===5).source)
   assert.equal(fifth.blocks[1].text,'Từ 300 đến 600 lít nước.')
   assert.equal(fifth.blocks.at(-1).text,'Đủ khỏe để sống sót qua chính cái giai đoạn mà những người đã chết chẳng bao giờ có dịp hoàn thành.')
+  const sixth=parseChapter(book.find(b=>b.id===6).source)
+  assert.equal(sixth.title,'Kết thúc hay khởi đầu')
+  assert.ok(sixth.blocks.some(p=>p.text==='Giống loài ấy còn giữ lại bao nhiêu phần của con người?'))
+  assert.equal(sixth.blocks.at(-1).text,'Bộ não.')
   assert.equal(JSON.stringify(book).includes(code),false)
   let images=0
   for(const b of book){
