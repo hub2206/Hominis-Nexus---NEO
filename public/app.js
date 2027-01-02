@@ -108,8 +108,10 @@ function inline(text){
   for(const m of text.matchAll(pattern)){
     html+=esc(text.slice(start,m.index))
     if(m[1])html+='<em>'+esc(m[1])+'</em>'
-    else if(m[2])html+='<a href="'+esc(m[3])+'" rel="noopener noreferrer" target="_blank">'+esc(m[2])+' ↗</a>'
-    else html+='<sup><button data-action="note" data-id="'+m[4]+'" aria-label="Chú thích '+m[4]+'">'+m[4]+'</button></sup>'
+    else if(m[2]){
+      const caption=esc(m[2]).replace(/\*([^*]+)\*/g,'<em>$1</em>')
+      html+='<a href="'+esc(m[3])+'" rel="noopener noreferrer" target="_blank">'+caption+' ↗</a>'
+    }else html+='<sup><button data-action="note" data-id="'+m[4]+'" aria-label="Chú thích '+m[4]+'">'+m[4]+'</button></sup>'
     start=m.index+m[0].length
   }
   return html+esc(text.slice(start))
